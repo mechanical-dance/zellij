@@ -1,6 +1,6 @@
 use super::super::{
-    CharacterChunk, FloatingPanesStack, HostKittyState, KittyImageChunk, Output, OutputBuffer,
-    SixelImageChunk,
+    flatten_kitty_frame, CharacterChunk, FloatingPanesStack, GraphicsRecord, HostKittyState,
+    KittyFrameInput, KittyImageChunk, Output, OutputBuffer, SixelImageChunk,
 };
 use crate::panes::kitty_graphics::parser::{
     DecodedImage, KittyAction, KittyCommandParser, KittyFormat,
@@ -1972,6 +1972,60 @@ fn kitty_diff_move_remove_free_retransmit() {
     let new_internal = store_test_kitty_image(&parts.0, 30, 40);
     let frame_5 = run_kitty_frame(&parts, vec![kitty_chunk(new_internal, 2, 0, 0)], None);
     assert!(frame_5.contains("\u{1b}_Ga=t,q=2,f=32,o=z,t=d,i=2000000001,"));
+}
+
+#[test]
+fn kitty_scaled_variant_replacement_retires_previous_host_placement() {
+    let parts = create_test_kitty_parts();
+    let internal = store_test_kitty_image(&parts.0, 30, 40);
+    let original = kitty_chunk(internal, 1, 0, 0);
+    let unaffected = kitty_chunk(internal, 2, 10, 0);
+    let key = ScaledImageKey {
+        source: PixelRect {
+            x: 0,
+            y: 0,
+            width: 30,
+            height: 40,
+        },
+        size: (30, 20),
+    };
+    parts.0.borrow_mut().add_scaled_variant(internal, key, vec![255; 30 * 20 * 4]);
+    let mut cropped = original;
+    cropped.scaled_image = Some(key);
+    cropped.source_px_height = 20;
+
+    run_kitty_frame(&parts, vec![original, unaffected], None);
+    let replacement = run_kitty_frame(&parts, vec![cropped, unaffected], None);
+    let retire = replacement.find("\u{1b}_Ga=d,q=2,d=i,i=2000000000,p=1\u{1b}\\").unwrap();
+    let place = replacement.find("\u{1b}_Ga=p,q=2,i=2000000001,p=1,").unwrap();
+    assert!(retire < place);
+    assert_eq!(replacement.matches("\u{1b}_Ga=d,").count(), 1);
+
+    let mut host_state = HostKittyState::default();
+    let pane = PaneId::Terminal(1);
+    let mut records = Vec::new();
+    for chunk in [original, cropped] {
+        flatten_kitty_frame(KittyFrameInput {
+            chunks_by_pane: HashMap::from([(pane, vec![chunk, unaffected])]),
+            rendered_panes: HashSet::from([pane]),
+            visible_panes: None,
+            kitty_image_store: &mut parts.0.borrow_mut(),
+            host_state: &mut host_state,
+            host_display_cleared: false,
+            compressed: false,
+            local_media: false,
+        }, &mut records);
+    }
+    let retire = records.iter().position(|record| matches!(record,
+        GraphicsRecord::DeletePlacement { image_id: 2_000_000_000, placement_id: 1 }
+    )).unwrap();
+    let place = records.iter().position(|record| matches!(record,
+        GraphicsRecord::Placement { image_id: 2_000_000_001, placement_id: 1, .. }
+    )).unwrap();
+    assert!(retire < place);
+    assert_eq!(records.iter().filter(|record| matches!(record,
+        GraphicsRecord::DeletePlacement { .. } | GraphicsRecord::DeleteImage { .. }
+    )).count(), 1);
 }
 
 #[test]
