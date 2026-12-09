@@ -5,6 +5,8 @@ pub mod icon;
 #[cfg(target_os = "macos")]
 pub mod macos_delegate;
 #[cfg(target_os = "macos")]
+pub mod macos_edit_menu;
+#[cfg(target_os = "macos")]
 pub mod macos_open;
 pub mod notifier;
 #[cfg(windows)]

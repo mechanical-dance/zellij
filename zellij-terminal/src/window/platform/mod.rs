@@ -6,7 +6,8 @@ mod wayland;
 mod windows;
 
 pub(super) use macos::{
-    activate_app, set_accessory, set_option_as_alt, set_see_through, with_option_as_alt,
+    activate_app, set_accessory, set_option_as_alt, set_see_through, tint_titlebar,
+    with_option_as_alt,
 };
 pub(super) use wayland::{is_wayland, named, with_activation_token, Activation};
 pub(super) use windows::{

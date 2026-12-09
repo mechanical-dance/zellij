@@ -156,6 +156,7 @@ impl App {
             context,
             renderer: Renderer::new(gl)?,
             size,
+            titlebar: None,
         })
     }
 }

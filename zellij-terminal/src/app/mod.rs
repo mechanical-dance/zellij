@@ -455,6 +455,19 @@ impl Background {
                 request: OpenWindowRequest::default(),
                 token: None,
             }],
+            MenuAction::Reopen => {
+                let requests = crate::launch::startup::requests(self.config_path.as_deref());
+                if requests.is_empty() {
+                    return self.on_menu(MenuAction::NewWindow, now);
+                }
+                requests
+                    .into_iter()
+                    .map(|request| Intent::Open {
+                        request,
+                        token: None,
+                    })
+                    .collect()
+            },
             MenuAction::DetachAllWindows => {
                 standalone::detach_all_soon();
                 vec![Intent::DetachWindows]

@@ -3,6 +3,8 @@ use zellij_utils::input::terminal::OptionAsAlt;
 
 pub(in crate::window) fn set_see_through(_window: &Window, _see_through: bool) {}
 
+pub(in crate::window) fn tint_titlebar(_window: &Window, _color: Option<[u8; 3]>) {}
+
 pub(in crate::window) fn with_option_as_alt(
     attributes: WindowAttributes,
     _side: OptionAsAlt,

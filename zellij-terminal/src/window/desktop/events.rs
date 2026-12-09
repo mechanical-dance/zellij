@@ -13,6 +13,8 @@ use zellij_utils::app_control::OpenWindowRequest;
 
 impl ApplicationHandler<Wake> for Desktop {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(target_os = "macos")]
+        crate::app::desktop::macos_edit_menu::install_edit_menu();
         let keys: Vec<u64> = self.windows.keys().copied().collect();
         for key in keys {
             let verdict = match self.windows.get_mut(&key) {

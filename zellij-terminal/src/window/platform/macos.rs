@@ -14,6 +14,28 @@ pub(in crate::window) fn set_see_through(window: &Window, see_through: bool) {
     }
 }
 
+/// Paint the title bar in the terminal's background color (a transparent title bar over a window
+/// background of that color), so the title bar and the terminal read as one surface. `None` gives
+/// the system title bar back, for see-through windows whose background must stay clear.
+/// Device RGB, not sRGB: the GL surface is untagged, so its pixels are shown in the display's
+/// own space, and the title bar has to go through the same path to match.
+pub(in crate::window) fn tint_titlebar(window: &Window, color: Option<[u8; 3]>) {
+    use objc2_app_kit::NSColor;
+    let Some(ns_window) = ns_window(window) else {
+        return;
+    };
+    ns_window.setTitlebarAppearsTransparent(color.is_some());
+    if let Some([red, green, blue]) = color {
+        let color = NSColor::colorWithDeviceRed_green_blue_alpha(
+            red as f64 / 255.0,
+            green as f64 / 255.0,
+            blue as f64 / 255.0,
+            1.0,
+        );
+        ns_window.setBackgroundColor(Some(&color));
+    }
+}
+
 pub(in crate::window) fn ns_window(
     window: &Window,
 ) -> Option<objc2::rc::Retained<objc2_app_kit::NSWindow>> {

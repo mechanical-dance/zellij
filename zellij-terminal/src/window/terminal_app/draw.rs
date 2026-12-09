@@ -3,6 +3,7 @@ use crate::render::retained::{self};
 use crate::render::scene::{self, BlinkPhase, Margins};
 use crate::window::border_rects;
 use crate::window::refresh_millihertz;
+use crate::window::tint_titlebar;
 use crate::window::scene::SceneInputs;
 use crate::window::App;
 use crate::window::BLINK_INTERVAL;
@@ -93,9 +94,14 @@ impl App {
         self.refresh_scene();
         self.build_scroll_layer(now);
         self.follow_cursor_area();
+        let titlebar = (!self.see_through()).then(|| self.retained.clear());
         let Some(surfaces) = self.surfaces.as_mut() else {
             return;
         };
+        if surfaces.titlebar != titlebar {
+            tint_titlebar(&surfaces.window, titlebar);
+            surfaces.titlebar = titlebar;
+        }
         let size = surfaces.size;
         let target = (size.width.max(1), size.height.max(1));
         let margins = match self.options.padding_color {

@@ -138,6 +138,8 @@ pub(crate) fn reroute(opts: CliArgs) -> CliArgs {
     if !opens_window(current_launch()) {
         return opts;
     }
+    #[cfg(feature = "terminal")]
+    zellij_terminal::mark_app_launch();
     window_opts().unwrap_or(opts)
 }
 

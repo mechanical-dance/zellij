@@ -5,6 +5,7 @@ mod opened;
 mod panel;
 mod plan;
 mod standalone;
+pub(crate) mod startup;
 mod target;
 mod waited;
 
@@ -15,7 +16,7 @@ pub(crate) use open::{
 #[cfg(target_os = "macos")]
 pub(crate) use opened::opened_request;
 pub(crate) use panel::{panel_border, panel_layout, panel_look};
-pub(crate) use plan::{configured, plan, remembered, starting_folder, Plan};
+pub(crate) use plan::{configured, plan, remembered, remembered_for, starting_folder, Plan};
 pub(crate) use standalone::{fallback_surface, installed_font_families, open_alone, refuse};
 pub(crate) use target::{connect, resolve, switch, Reach, Refusal, Target};
 pub(crate) use waited::{run_in_background, run_waited};

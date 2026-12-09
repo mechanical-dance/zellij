@@ -68,7 +68,8 @@ pub(crate) fn terminal_app(made: TerminalWindow, key: u64, proxy: EventLoopProxy
     let title = window_title(&connection.session_name);
     let session_name = connection.session_name.clone();
     let remote = connection.remote;
-    let state_path = (remember && loop_options.record_path.is_none()).then(window_state::path);
+    let state_path = (remember && loop_options.record_path.is_none())
+        .then(|| window_state::path_for(Some(&connection.session_name)));
     loop_options.clipboard = Some(clipboard.clone());
 
     let mut session = Session {

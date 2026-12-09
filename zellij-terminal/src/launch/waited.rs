@@ -105,7 +105,7 @@ pub(crate) fn run_in_background(args: TerminalArgs, opts: CliArgs) -> Result<()>
     )? {
         app::control::instance::Claim::Handed(_) => Ok(()),
         app::control::instance::Claim::Primary(instance) => {
-            run_app(instance, None, args, opts, config_options, settings)
+            run_app(instance, None, vec![], args, opts, config_options, settings)
         },
     }
 }

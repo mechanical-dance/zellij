@@ -57,6 +57,25 @@ pub fn path() -> PathBuf {
     ZELLIJ_CACHE_DIR.join(FILE_NAME)
 }
 
+/// Local patch: each session's window keeps its own size, so reopening a session (for example
+/// from `startup_sessions`) restores that window rather than whichever window closed last.
+pub fn path_for(session: Option<&str>) -> PathBuf {
+    path_in(&ZELLIJ_CACHE_DIR, session)
+}
+
+fn path_in(cache: &Path, session: Option<&str>) -> PathBuf {
+    match session.filter(|name| !name.is_empty()) {
+        Some(name) => {
+            let safe: String = name
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+                .collect();
+            cache.join("window-state").join(format!("{}.json", safe))
+        },
+        None => cache.join(FILE_NAME),
+    }
+}
+
 pub fn load_from(path: &Path) -> Option<WindowState> {
     let text = std::fs::read_to_string(path).ok()?;
     let state: WindowState = serde_json::from_str(&text).ok()?;
@@ -89,6 +108,13 @@ pub fn save_to(path: &Path, state: WindowState) -> Result<()> {
 pub fn store(path: &Path, state: WindowState) {
     if let Err(e) = save_to(path, state) {
         report!("the window size could not be remembered: {:#}", e);
+    }
+    // A session's own file also updates the shared one, which new, unnamed windows start from.
+    let shared = self::path();
+    if path != shared && path.starts_with(shared.with_file_name("window-state")) {
+        if let Err(e) = save_to(&shared, state) {
+            report!("the window size could not be remembered: {:#}", e);
+        }
     }
 }
 
@@ -359,4 +385,20 @@ mod tests {
         assert_eq!((maximized.cols, maximized.rows), (100, 30));
         assert_eq!(maximized.mode, StartupMode::Maximized);
     }
+
+    #[test]
+    fn each_session_has_its_own_file_and_unnamed_windows_share_one() {
+        let cache = Path::new("/cache");
+        assert_eq!(path_in(cache, None), cache.join(FILE_NAME));
+        assert_eq!(path_in(cache, Some("")), cache.join(FILE_NAME));
+        assert_eq!(
+            path_in(cache, Some("home")),
+            cache.join("window-state").join("home.json")
+        );
+        assert_eq!(
+            path_in(cache, Some("../a b")),
+            cache.join("window-state").join("___a_b.json")
+        );
+    }
+
 }

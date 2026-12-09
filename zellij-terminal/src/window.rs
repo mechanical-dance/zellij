@@ -60,8 +60,8 @@ pub(crate) use attributes::{startup_attributes, WindowOptions};
 use platform::{
     activate_app, bring_opened_window_forward, created_hidden, is_wayland, named, set_accessory,
     set_option_as_alt, set_see_through, show_cloaked, skip_taskbar, square_without_system_border,
-    tray_work_area, uncloak, with_activation_token, with_option_as_alt, Activation, Shell,
-    WindowMemory,
+    tint_titlebar, tray_work_area, uncloak, with_activation_token, with_option_as_alt,
+    Activation, Shell, WindowMemory,
 };
 pub(crate) use run::{
     as_panel, run, run_desktop, run_notice, terminal_app, with_activation, TerminalWindow,
@@ -214,6 +214,8 @@ struct Surfaces {
     context: PossiblyCurrentContext,
     renderer: Renderer,
     size: winit::dpi::PhysicalSize<u32>,
+    /// The title bar color last applied (`None`: the system title bar).
+    titlebar: Option<[u8; 3]>,
 }
 
 pub(crate) type Switching = Box<dyn FnMut(&ConnectToSession, Geometry) -> Result<Connection>>;

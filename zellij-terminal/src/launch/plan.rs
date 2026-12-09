@@ -27,10 +27,32 @@ pub(crate) struct Plan {
 }
 
 pub(crate) fn remembered(args: &TerminalArgs, options: &Options) -> Option<WindowState> {
+    remembered_for(args, options, None)
+}
+
+/// The size `session`'s window had when it last closed, else the last window's.
+pub(crate) fn remembered_for(
+    args: &TerminalArgs,
+    options: &Options,
+    session: Option<&str>,
+) -> Option<WindowState> {
     if args.headless || options.startup_mode != StartupMode::Remember {
         return None;
     }
-    config::window_state::load_from(&config::window_state::path())
+    use config::window_state::{load_from, path, path_for};
+    if let Some(own) = session.and_then(|name| load_from(&path_for(Some(name)))) {
+        return Some(own);
+    }
+    // A session seen for the first time takes the last window's size, but not its fullscreen or
+    // maximized state, which belonged to some other session.
+    let shared = load_from(&path())?;
+    Some(match session {
+        Some(_) => config::window_state::WindowState {
+            state: config::window_state::Shown::Windowed,
+            ..shared
+        },
+        None => shared,
+    })
 }
 
 pub(crate) fn plan(

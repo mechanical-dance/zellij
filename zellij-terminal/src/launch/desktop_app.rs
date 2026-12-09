@@ -11,7 +11,7 @@ use crate::launch::panel_look;
 use crate::launch::panel_view;
 use crate::launch::plan;
 use crate::launch::refuse;
-use crate::launch::remembered;
+use crate::launch::remembered_for;
 use crate::launch::switch;
 use crate::launch::window_request;
 use crate::launch::without_session_options;
@@ -41,6 +41,20 @@ use zellij_utils::sessions::generate_unique_session_name;
 
 pub(crate) fn launch_app(args: TerminalArgs, opts: CliArgs, loaded: Option<Loaded>) -> Result<()> {
     let token = app::launch_token();
+    let mut startup = match panel_view(&args) {
+        None if super::startup::is_app_launch() => {
+            super::startup::requests(Config::config_file_path(&opts).as_deref())
+        },
+        _ => vec![],
+    };
+    for request in startup.iter_mut() {
+        request.env = session::spawn::launcher_env();
+    }
+    let extras = if startup.is_empty() {
+        vec![]
+    } else {
+        startup.split_off(1)
+    };
     let (handed, first) = match panel_view(&args) {
         Some(view) => (
             AppRequest::TogglePanel {
@@ -50,8 +64,14 @@ pub(crate) fn launch_app(args: TerminalArgs, opts: CliArgs, loaded: Option<Loade
             app::Intent::TogglePanel { view, token },
         ),
         None => {
-            let mut request = window_request(&args);
-            request.env = session::spawn::launcher_env();
+            let request = match startup.pop() {
+                Some(request) => request,
+                None => {
+                    let mut request = window_request(&args);
+                    request.env = session::spawn::launcher_env();
+                    request
+                },
+            };
             (
                 AppRequest::OpenWindow(request.clone()),
                 app::Intent::Open { request, token },
@@ -79,14 +99,23 @@ pub(crate) fn launch_app(args: TerminalArgs, opts: CliArgs, loaded: Option<Loade
     };
     match claimed {
         Ok(app::control::instance::Claim::Handed(AppReply::Refused(text))) => bail!("{}", text),
-        Ok(app::control::instance::Claim::Handed(_)) => Ok(()),
+        Ok(app::control::instance::Claim::Handed(_)) => {
+            for extra in extras {
+                let _ = app::control::instance::claim(
+                    &dir,
+                    &AppRequest::OpenWindow(extra),
+                    app::control::instance::HANDOFF_WAIT,
+                );
+            }
+            Ok(())
+        },
         Ok(app::control::instance::Claim::Primary(instance)) => {
             let (args, opts) = without_session_options(&args, &opts);
             let (config_options, settings) = match loaded.map_or_else(|| load(&args, &opts), Ok) {
                 Ok(loaded) => loaded,
                 Err(done) => return done,
             };
-            run_app(instance, Some(first), args, opts, config_options, settings)
+            run_app(instance, Some(first), extras, args, opts, config_options, settings)
         },
         Err(e) if panel_view(&args).is_some() => refuse(
             Refusal::new(format!(
@@ -159,6 +188,7 @@ fn older_app_question(version: &str) -> String {
 pub(crate) fn run_app(
     instance: app::control::instance::Instance,
     first: Option<app::Intent>,
+    extras: Vec<OpenWindowRequest>,
     args: TerminalArgs,
     opts: CliArgs,
     config_options: SessionOptions,
@@ -173,6 +203,9 @@ pub(crate) fn run_app(
     let config_path = Config::config_file_path(&opts);
     let windowing = window::Windowing::bring_up()?;
     let poster = window::AppPoster::new(windowing.proxy());
+    for extra in extras {
+        poster.post(app::AppEvent::Request(AppRequest::OpenWindow(extra)));
+    }
     #[cfg(target_os = "macos")]
     app::desktop::macos_open::install_open_handler(
         poster.clone(),
@@ -466,7 +499,7 @@ impl window::WindowMaker for Launcher {
             cols: request.cols,
             ..TerminalArgs::default()
         };
-        let saved = remembered(&args, &options);
+        let saved = remembered_for(&args, &options, request.session.as_deref());
         let Plan {
             geometry,
             fonts,
